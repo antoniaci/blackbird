@@ -46,7 +46,7 @@ async def checkSite(
                 site["pre_check"], headers, config
             )
             headers = authenticated_headers
-            if headers == False:
+            if headers is None:
                 returnData["status"] = "ERROR"
                 return returnData
 

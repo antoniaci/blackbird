@@ -4,12 +4,15 @@ Requests are captured or faked and never reach a real site.
 Run with: python -m unittest tests/test_email_checks.py
 """
 
+import asyncio
 import hashlib
 import io
 import json
 import os
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from aiohttp import web
@@ -134,6 +137,59 @@ class TestEmailEncoding(unittest.IsolatedAsyncioTestCase):
             EMAIL_SITES["Adobe"]["data"], address, EMAIL_SITES["Adobe"]["headers"]
         )
         self.assertEqual(json.loads(body)["username"], address)
+
+
+class TestPreCheck(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        setUpConfig()
+        self.sent = []
+
+    async def checkEventbrite(self, preCheckResponse):
+        entry = EMAIL_SITES["Eventbrite"]
+
+        async def fakeRequest(method, url, session, config, data=None, headers=None):
+            self.sent.append(headers)
+            return {
+                "url": url,
+                "status_code": 403,
+                "headers": {},
+                "content": "CSRF verification failed",
+                "json": None,
+            }
+
+        with mock.patch(
+            "src.modules.utils.precheck.do_sync_request",
+            return_value=preCheckResponse,
+        ), mock.patch.object(emailCheck, "do_async_request", fakeRequest):
+            result = await emailCheck.checkSite(
+                site=entry,
+                method=entry["method"],
+                url=entry["uri_check"],
+                session=None,
+                semaphore=asyncio.Semaphore(1),
+                config=config,
+                data=entry["data"].replace("{account}", "john.doe@example.com"),
+                headers=entry["headers"],
+            )
+        return result["status"]
+
+    async def test_failed_pre_check_is_an_error(self):
+        self.assertEqual(await self.checkEventbrite(None), "ERROR")
+        self.assertEqual(self.sent, [])
+
+    async def test_missing_cookie_is_an_error(self):
+        self.assertEqual(
+            await self.checkEventbrite(SimpleNamespace(cookies={})), "ERROR"
+        )
+        self.assertEqual(self.sent, [])
+
+    async def test_acquired_cookie_is_sent(self):
+        await self.checkEventbrite(SimpleNamespace(cookies={"csrftoken": "tok"}))
+        self.assertEqual(self.sent[0]["X-Csrftoken"], "tok")
+        self.assertEqual(self.sent[0]["Cookie"], "csrftoken=tok")
+        self.assertEqual(
+            EMAIL_SITES["Eventbrite"]["headers"]["X-Csrftoken"], "{csrftoken_value}"
+        )
 
 
 if __name__ == "__main__":
