@@ -1,9 +1,11 @@
 import os
 from pathlib import Path
 from rich.markup import escape
+from urllib.parse import quote
 import time
 import aiohttp
 import asyncio
+import json
 import sys
 
 sys.path.append(
@@ -97,6 +99,25 @@ async def checkSite(
 from rich.text import Text
 from rich.live import Live
 
+# Put the email into a URL. In a query string "+" means a space, so a
+# plus-addressed email (john+tag@example.com) has to be percent-encoded to
+# arrive intact. In a path "+" is literal and is left as it is.
+def formatUrl(template, email):
+    queryStart = template.find("?")
+    inQuery = queryStart != -1 and template.find("{account}") > queryStart
+    return template.replace("{account}", quote(email, safe="@" if inQuery else "@+"))
+
+
+# Put the email into a request body, escaped for the body's format.
+def formatBody(template, email, headers):
+    contentType = headers.get("Content-Type") if isinstance(headers, dict) else None
+    if "json" in str(contentType or "") or template.lstrip().startswith(("{", "[")):
+        value = json.dumps(email, ensure_ascii=False)[1:-1]
+    else:
+        value = quote(email, safe="@")
+    return template.replace("{account}", value)
+
+
 async def fetchResults(email, config):
     data = readList("email", config)
     originalEmail = email
@@ -120,8 +141,12 @@ async def fetchResults(email, config):
             else:
                 email_processed = originalEmail
 
-            url = site["uri_check"].replace("{account}", email_processed)
-            data = site["data"].replace("{account}", email_processed) if site["data"] else None
+            url = formatUrl(site["uri_check"], email_processed)
+            data = (
+                formatBody(site["data"], email_processed, site["headers"])
+                if site["data"]
+                else None
+            )
             headers = site["headers"] if site["headers"] else None
 
             result = await checkSite(
