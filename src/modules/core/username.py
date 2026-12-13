@@ -213,6 +213,12 @@ def verifyUsername(username, config, sitesToSearch=None, metadata_params=None):
     else:
         config.metadata_params = metadata_params
 
+    # WhatsMyName marks entries known to be broken with "valid": false and
+    # asks checkers to skip them.
+    sitesToSearch = [
+        site for site in sitesToSearch if site.get("valid", True) is not False
+    ]
+
     config.username_sites = applyFilters(sitesToSearch, config)
 
     start_time = time.time()

@@ -199,5 +199,29 @@ class TestRedirects(unittest.IsolatedAsyncioTestCase):
         self.assertIn("/users/alice", self.requested)
 
 
+class TestInvalidEntries(unittest.TestCase):
+    def setUp(self):
+        setUpConfig()
+
+    def test_entries_marked_invalid_are_skipped(self):
+        broken = dict(site("7cup", 200, "Profile - 7 Cups", 404, "Not Found"))
+        broken["valid"] = False
+        working = site("GitHub", 200, '"login":', 404, "Not Found")
+        scanned = []
+
+        async def fakeFetchResults(user, config):
+            scanned.extend(entry["name"] for entry in config.username_sites)
+            return {"results": [], "username": user}
+
+        with mock.patch.object(username, "fetchResults", fakeFetchResults):
+            username.verifyUsername(
+                "alice",
+                config,
+                sitesToSearch=[broken, working],
+                metadata_params={"sites": {}},
+            )
+        self.assertEqual(scanned, ["GitHub"])
+
+
 if __name__ == "__main__":
     unittest.main()
