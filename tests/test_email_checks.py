@@ -23,6 +23,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 
 import config
 from src.modules.core import email as emailCheck
+from src.modules.utils.filter import applyFilters
 from src.modules.utils.input import processInput
 
 with open(
@@ -190,6 +191,23 @@ class TestPreCheck(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             EMAIL_SITES["Eventbrite"]["headers"]["X-Csrftoken"], "{csrftoken_value}"
         )
+
+
+class TestEmailCategories(unittest.TestCase):
+    def setUp(self):
+        setUpConfig()
+
+    def test_category_filters_select_the_right_sites(self):
+        sites = list(EMAIL_SITES.values())
+        for filterValue, expected in (
+            ("cat=social", {"Strava", "Twitter", "Eventbrite"}),
+            ("cat=music", {"Spotify"}),
+            ("cat=news", {"El Mundo"}),
+        ):
+            with self.subTest(filter=filterValue):
+                config.filter = filterValue
+                selected = {site["name"] for site in applyFilters(sites, config)}
+                self.assertEqual(selected, expected)
 
 
 if __name__ == "__main__":
