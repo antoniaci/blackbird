@@ -37,16 +37,25 @@ def evaluate_condition(prop, operator, value, site):
         return site_value == value
     elif operator == "~":
         return value in site_value
-    elif operator == ">":
-        return float(site_value) > float(value)
-    elif operator == "<":
-        return float(site_value) < float(value)
-    elif operator == ">=":
-        return float(site_value) >= float(value)
-    elif operator == "<=":
-        return float(site_value) <= float(value)
     elif operator == "!=":
         return site_value != value
+    elif operator in (">", "<", ">=", "<="):
+        # Numeric comparisons only make sense for numeric values; a site whose
+        # property (or the filter value) is not a number simply doesn't match,
+        # instead of crashing the whole run with a ValueError.
+        try:
+            site_number = float(site_value)
+            filter_number = float(value)
+        except ValueError:
+            return False
+        if operator == ">":
+            return site_number > filter_number
+        elif operator == "<":
+            return site_number < filter_number
+        elif operator == ">=":
+            return site_number >= filter_number
+        else:
+            return site_number <= filter_number
     else:
         return False
 
