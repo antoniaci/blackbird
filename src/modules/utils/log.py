@@ -10,7 +10,8 @@ def logError(e, message, config):
     
     logging.error(f"{message} | {error}")
     logging.error(stacktrace)
-    if config.verbose:
+    # Some callers (the AI key manager) have no config to pass
+    if config is not None and getattr(config, "verbose", False):
         config.console.print(f"⛔  {message}")
         config.console.print("     | An error occurred:")
         config.console.print(f"     | {error}")

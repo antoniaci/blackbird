@@ -19,7 +19,10 @@ import requests
 from rich.console import Console
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src", "modules"))
 
+from src.modules.ai import key_manager
+from src.modules.utils.log import logError
 from src.modules.whatsmyname import list_operations
 
 # logError writes to the root logger; keep test output clean
@@ -134,6 +137,24 @@ class TestSiteListUpdate(TempDirTestCase):
             self.assertEqual(len(json.load(f)["sites"]), 2)
         self.assertEqual(os.stat(self.cfg.USERNAME_LIST_PATH).st_mode & 0o777, 0o640)
         self.assertEqual(os.listdir(self.tmp), ["wmn-data.json"])
+
+
+class TestLogErrorWithoutConfig(TempDirTestCase):
+    def test_log_error_accepts_no_config(self):
+        try:
+            raise ValueError("boom")
+        except ValueError as e:
+            logError(e, "message", None)
+
+    def test_corrupt_key_file_is_treated_as_missing(self):
+        cfg = makeConfig(self.tmp)
+        keyPath = os.path.join(self.tmp, ".ai_key.json")
+        for content in ['{"api_key": "TEST-KE', "", '"TEST-KEY"', "[]"]:
+            with self.subTest(content=content):
+                with open(keyPath, "w") as f:
+                    f.write(content)
+                with mock.patch.object(key_manager, "KEY_PATH", key_manager.Path(keyPath)):
+                    self.assertIsNone(key_manager.load_api_key_from_file(cfg))
 
 
 if __name__ == "__main__":
