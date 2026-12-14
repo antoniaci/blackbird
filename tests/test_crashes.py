@@ -5,6 +5,7 @@ Run with: python -m unittest tests/test_crashes.py
 """
 
 import asyncio
+import contextlib
 import copy
 import io
 import json
@@ -24,6 +25,10 @@ from rich.console import Console
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.append(os.path.join(REPO, "src"))
 sys.path.append(os.path.join(REPO, "src", "modules"))
+sys.path.append(REPO)
+
+import blackbird
+import config
 
 from src.modules.ai import key_manager
 from src.modules.core import email as emailCheck
@@ -358,6 +363,42 @@ class TestMarkupInText(TempDirTestCase):
                     results = asyncio.run(module.fetchResults(target, cfg))
                 self.assertEqual(len(results["results"]), 1)
                 self.assertIn(f'"{target}"', self.output(cfg))
+
+
+class TestCommandLine(unittest.TestCase):
+    # blackbird.initiate() reads the arguments from the working directory's
+    # point of view, like the CLI, and fills the shared config module
+    def setUp(self):
+        saved = dict(vars(config))
+        self.addCleanup(lambda: (vars(config).clear(), vars(config).update(saved)))
+        os.chdir(REPO)
+
+    def parse(self, *argv):
+        with mock.patch.object(sys, "argv", ["blackbird.py", *argv]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                blackbird.initiate()
+        return config
+
+    def assertRejected(self, *argv):
+        with self.assertRaises(SystemExit) as raised:
+            self.parse(*argv)
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_numbers_below_one_are_rejected(self):
+        for argv in [
+            ("--max-concurrent-requests", "0"),
+            ("--max-concurrent-requests", "-1"),
+            ("--timeout", "0"),
+            ("--timeout", "-5"),
+        ]:
+            with self.subTest(argv=argv):
+                self.assertRejected("-u", "alice", *argv)
+
+    def test_valid_numbers_are_accepted(self):
+        cfg = self.parse("-u", "alice", "--timeout", "5", "--max-concurrent-requests", "1")
+        self.assertEqual((cfg.timeout, cfg.max_concurrent_requests), (5, 1))
+        cfg = self.parse("-u", "alice")
+        self.assertEqual((cfg.timeout, cfg.max_concurrent_requests), (30, 30))
 
 
 if __name__ == "__main__":

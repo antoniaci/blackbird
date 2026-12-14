@@ -22,6 +22,7 @@ from modules.export.pdf import saveToPdf
 from modules.export.json import saveToJson
 from modules.utils.file_operations import isFile, getLinesFromFile
 from modules.utils.permute import Permute
+from modules.utils.arguments import positive_int
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -115,13 +116,13 @@ def initiate():
     parser.add_argument("--proxy", help="Proxy to send HTTP requests though.")
     parser.add_argument(
         "--timeout",
-        type=int,
+        type=positive_int,
         default=30,
         help="Timeout in seconds for each HTTP request (Default is 30).",
     )
     parser.add_argument(
         "--max-concurrent-requests",
-        type=int,
+        type=positive_int,
         default=30,
         help="Specify the maximum number of concurrent requests allowed. Default is 30.",
     )
