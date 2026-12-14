@@ -72,7 +72,12 @@ async def do_async_request(method, url, session, config, data=None, customHeader
 
         if "Content-Type" in response.headers:
             if "application/json" in response.headers["Content-Type"]:
-                json = await response.json()
+                # The parsed JSON is only used for metadata: a body that is not
+                # strict JSON must not turn the whole response into an error.
+                try:
+                    json = await response.json()
+                except Exception:
+                    json = None
 
         responseData = {
             "url": url,

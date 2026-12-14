@@ -4,6 +4,7 @@ Every HTTP call is faked, so no request leaves the machine.
 Run with: python -m unittest tests/test_crashes.py
 """
 
+import asyncio
 import copy
 import io
 import json
@@ -17,13 +18,14 @@ from types import SimpleNamespace
 from unittest import mock
 
 import requests
+from multidict import CIMultiDict, CIMultiDictProxy
 from rich.console import Console
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src", "modules"))
 
 from src.modules.ai import key_manager
-from src.modules.utils import parse
+from src.modules.utils import http_client, parse
 from src.modules.utils.log import logError
 from src.modules.whatsmyname import list_operations
 
@@ -194,6 +196,66 @@ class TestAvatarDownload(TempDirTestCase):
         self.assertTrue(self.extract(response)["downloaded"])
         with open(os.path.join(self.tmp, "images_jane", "Site_image.jpg"), "rb") as f:
             self.assertEqual(f.read(), b"\x89PNG")
+
+
+class FakeAiohttpResponse:
+    """A response labelled application/json, parsed the way aiohttp 3.12 does."""
+
+    def __init__(self, body, status=200):
+        self.body = body
+        self.status = status
+        self.headers = CIMultiDictProxy(
+            CIMultiDict({"Content-Type": "application/json; charset=utf-8"})
+        )
+
+    async def text(self):
+        return self.body.decode("utf-8")
+
+    async def read(self):
+        return self.body
+
+    async def json(self, **kwargs):
+        stripped = self.body.strip()
+        return json.loads(stripped.decode("utf-8")) if stripped else None
+
+
+class FakeSession:
+    def __init__(self, response):
+        self.response = response
+
+    async def request(self, *args, **kwargs):
+        return self.response
+
+
+class TestJsonBodies(TempDirTestCase):
+    def request(self, body, status=200):
+        session = FakeSession(FakeAiohttpResponse(body, status))
+        return asyncio.run(
+            http_client.do_async_request(
+                "GET", "https://example.invalid/u", session, makeConfig(self.tmp)
+            )
+        )
+
+    def test_body_that_is_not_strict_json_is_still_checked(self):
+        for body in [
+            b'\xef\xbb\xbf{"uuid": "1"}',  # UTF-8 BOM
+            b'jsonLoaded({"uuid": "1"})',  # JSONP
+            b')]}\'\n{"uuid": "1"}',  # XSSI prefix
+        ]:
+            with self.subTest(body=body):
+                response = self.request(body)
+                self.assertIsNotNone(response)
+                self.assertEqual(response["status_code"], 200)
+                self.assertIn('"uuid"', response["content"])
+                self.assertIsNone(response["json"])
+
+    def test_html_error_page_labelled_as_json(self):
+        response = self.request(b"<html>Not Found</html>", status=404)
+        self.assertIsNotNone(response)
+        self.assertEqual(response["status_code"], 404)
+
+    def test_valid_json_is_still_parsed(self):
+        self.assertEqual(self.request(b'{"uuid": "1"}')["json"], {"uuid": "1"})
 
 
 if __name__ == "__main__":
