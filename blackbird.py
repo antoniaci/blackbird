@@ -221,7 +221,12 @@ if __name__ == "__main__":
     if config.no_update:
         config.console.print(":next_track_button:  Skipping update...")
     else:
-        checkUpdates(config)
+        listReady = checkUpdates(config)
+        if not listReady and (config.username or config.username_file):
+            config.console.print(
+                ":x: No usable site list. Check your connection and try again."
+            )
+            sys.exit(1)
 
     if config.ai:
         config.console.print("[yellow1]:exclamation: By proceeding, you consent to share the found site names with Blackbird AI for analysis.[/yellow1] [Y/n]", end="")

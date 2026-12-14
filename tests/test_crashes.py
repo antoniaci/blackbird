@@ -1,0 +1,140 @@
+"""Offline tests for crashes and lost results.
+
+Every HTTP call is faked, so no request leaves the machine.
+Run with: python -m unittest tests/test_crashes.py
+"""
+
+import io
+import json
+import logging
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+import requests
+from rich.console import Console
+
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
+
+from src.modules.whatsmyname import list_operations
+
+# logError writes to the root logger; keep test output clean
+logging.getLogger().addHandler(logging.NullHandler())
+
+VALID_LIST = {
+    "license": [],
+    "authors": [],
+    "categories": ["social"],
+    "sites": [
+        {
+            "name": "Example",
+            "uri_check": "https://example.invalid/{account}",
+            "e_code": 200,
+            "e_string": "profile",
+            "m_string": "missing",
+            "m_code": 404,
+            "cat": "social",
+        }
+    ],
+}
+
+
+def makeConfig(directory, **extra):
+    cfg = SimpleNamespace(
+        verbose=False,
+        console=Console(file=io.StringIO()),
+        proxy=None,
+        timeout=5,
+        userAgent="blackbird-tests",
+        USERNAME_LIST_URL="https://list.invalid/wmn-data.json",
+        USERNAME_LIST_PATH=os.path.join(directory, "wmn-data.json"),
+        pdf=False,
+        dump=False,
+        currentUser=None,
+        currentEmail=None,
+        saveDirectory=directory,
+    )
+    cfg.__dict__.update(extra)
+    return cfg
+
+
+class FakeSyncResponse:
+    def __init__(self, status_code=200, text="", headers=None, content=b""):
+        self.status_code = status_code
+        self.text = text
+        self.headers = requests.structures.CaseInsensitiveDict(headers or {})
+        self.content = content
+
+    def json(self):
+        # Raises on invalid JSON the way requests does
+        return requests.models.complexjson.loads(self.text)
+
+
+class TempDirTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+
+class TestSiteListUpdate(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        self.cfg = makeConfig(self.tmp)
+        with open(self.cfg.USERNAME_LIST_PATH, "w", encoding="UTF-8") as f:
+            json.dump(VALID_LIST, f)
+        with open(self.cfg.USERNAME_LIST_PATH, "rb") as f:
+            self.original = f.read()
+
+    def assertListIntact(self):
+        with open(self.cfg.USERNAME_LIST_PATH, "rb") as f:
+            self.assertEqual(f.read(), self.original)
+        self.assertEqual(os.listdir(self.tmp), ["wmn-data.json"])
+
+    def checkUpdatesWith(self, response):
+        with mock.patch.object(
+            list_operations, "do_sync_request", return_value=response
+        ):
+            return list_operations.checkUpdates(self.cfg)
+
+    def test_failed_request_keeps_local_list(self):
+        # Offline, DNS failure, connection refused, --timeout 0
+        self.assertTrue(self.checkUpdatesWith(None))
+        self.assertListIntact()
+
+    def test_error_page_keeps_local_list(self):
+        # 503, 429 or a captive portal
+        response = FakeSyncResponse(503, "<html>Service Unavailable</html>")
+        self.assertTrue(self.checkUpdatesWith(response))
+        self.assertListIntact()
+
+    def test_json_that_is_not_a_site_list_is_not_written(self):
+        response = FakeSyncResponse(200, '{"message": "API rate limit exceeded"}')
+        self.assertTrue(self.checkUpdatesWith(response))
+        self.assertListIntact()
+
+    def test_download_list_never_truncates(self):
+        with mock.patch.object(list_operations, "do_sync_request", return_value=None):
+            self.assertFalse(list_operations.downloadList(self.cfg))
+        self.assertListIntact()
+
+    def test_no_list_and_no_download_is_reported(self):
+        os.remove(self.cfg.USERNAME_LIST_PATH)
+        self.assertFalse(self.checkUpdatesWith(None))
+        self.assertEqual(os.listdir(self.tmp), [])
+
+    def test_successful_update_still_replaces_list(self):
+        os.chmod(self.cfg.USERNAME_LIST_PATH, 0o640)
+        new = dict(VALID_LIST, sites=VALID_LIST["sites"] * 2)
+        self.assertTrue(self.checkUpdatesWith(FakeSyncResponse(200, json.dumps(new))))
+        with open(self.cfg.USERNAME_LIST_PATH, encoding="UTF-8") as f:
+            self.assertEqual(len(json.load(f)["sites"]), 2)
+        self.assertEqual(os.stat(self.cfg.USERNAME_LIST_PATH).st_mode & 0o777, 0o640)
+        self.assertEqual(os.listdir(self.tmp), ["wmn-data.json"])
+
+
+if __name__ == "__main__":
+    unittest.main()
