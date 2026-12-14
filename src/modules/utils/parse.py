@@ -6,6 +6,7 @@ sys.path.append(
 )
 
 from ..utils.http_client import do_sync_request
+from ..utils.log import logError
 import re
 import os
 
@@ -29,25 +30,28 @@ def access_html_regex(data, pattern):
         return False
 
 
+# The image is only an extra for the PDF: when it can't be downloaded,
+# "downloaded" stays False and the rest of the metadata is kept.
 def download_image(metadataReturn, site, config):
+    target = config.currentUser or config.currentEmail
+    if not target:
+        return metadataReturn
     response = do_sync_request("GET", metadataReturn["value"], config)
-    if config.currentUser:
-        path = os.path.join(
-            config.saveDirectory,
-            f"images_{config.currentUser}",
-            f"{site}_image.jpg",
-        )
-    elif config.currentEmail:
-        path = os.path.join(
-            config.saveDirectory,
-            f"images_{config.currentEmail}",
-            f"{site}_image.jpg",
-        )
+    if response is None:
+        return metadataReturn
 
-    if "image" in response.headers["Content-Type"]:
-        with open(path, "wb") as file:
-            file.write(response.content)
+    if "image" in response.headers.get("Content-Type", ""):
+        path = os.path.join(
+            config.saveDirectory,
+            f"images_{target}",
+            f"{site}_image.jpg",
+        )
+        try:
+            with open(path, "wb") as file:
+                file.write(response.content)
             metadataReturn["downloaded"] = True
+        except OSError as e:
+            logError(e, f"Coudn't save the {site} image", config)
 
     return metadataReturn
 

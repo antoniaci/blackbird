@@ -4,6 +4,7 @@ Every HTTP call is faked, so no request leaves the machine.
 Run with: python -m unittest tests/test_crashes.py
 """
 
+import copy
 import io
 import json
 import logging
@@ -22,6 +23,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src", "modules"))
 
 from src.modules.ai import key_manager
+from src.modules.utils import parse
 from src.modules.utils.log import logError
 from src.modules.whatsmyname import list_operations
 
@@ -155,6 +157,43 @@ class TestLogErrorWithoutConfig(TempDirTestCase):
                     f.write(content)
                 with mock.patch.object(key_manager, "KEY_PATH", key_manager.Path(keyPath)):
                     self.assertIsNone(key_manager.load_api_key_from_file(cfg))
+
+
+class TestAvatarDownload(TempDirTestCase):
+    PARAMS = [
+        {"schema": "JSON", "type": "Image", "name": "Avatar", "path": ["avatar"]},
+        {"schema": "JSON", "type": "String", "name": "Name", "path": ["name"]},
+    ]
+    RESPONSE = {
+        "json": {"avatar": "https://img.invalid/a.png", "name": "Jane Doe"},
+        "content": "",
+    }
+
+    def extract(self, avatarResponse):
+        os.makedirs(os.path.join(self.tmp, "images_jane"))
+        cfg = makeConfig(self.tmp, pdf=True, currentUser="jane")
+        with mock.patch.object(parse, "do_sync_request", return_value=avatarResponse):
+            items = parse.extractMetadata(
+                copy.deepcopy(self.PARAMS), self.RESPONSE, "Site", cfg
+            )
+        byName = {item["name"]: item for item in items}
+        self.assertEqual(byName["Name"]["value"], "Jane Doe")
+        return byName["Avatar"]
+
+    def test_failed_avatar_request_keeps_metadata(self):
+        self.assertFalse(self.extract(None)["downloaded"])
+
+    def test_avatar_without_content_type_keeps_metadata(self):
+        response = FakeSyncResponse(200, headers={}, content=b"\x89PNG")
+        self.assertFalse(self.extract(response)["downloaded"])
+
+    def test_avatar_is_still_downloaded(self):
+        response = FakeSyncResponse(
+            200, headers={"Content-Type": "image/png"}, content=b"\x89PNG"
+        )
+        self.assertTrue(self.extract(response)["downloaded"])
+        with open(os.path.join(self.tmp, "images_jane", "Site_image.jpg"), "rb") as f:
+            self.assertEqual(f.read(), b"\x89PNG")
 
 
 if __name__ == "__main__":
