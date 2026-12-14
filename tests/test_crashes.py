@@ -25,6 +25,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src", "modules"))
 
 from src.modules.ai import key_manager
+from src.modules.export import dump
 from src.modules.utils import http_client, parse
 from src.modules.utils.log import logError
 from src.modules.whatsmyname import list_operations
@@ -256,6 +257,45 @@ class TestJsonBodies(TempDirTestCase):
 
     def test_valid_json_is_still_parsed(self):
         self.assertEqual(self.request(b'{"uuid": "1"}')["json"], {"uuid": "1"})
+
+
+class TestDump(TempDirTestCase):
+    def dump(self, name, headers, content, parsed):
+        response = {
+            "headers": CIMultiDictProxy(CIMultiDict(headers)),
+            "content": content,
+            "json": parsed,
+        }
+        cfg = makeConfig(self.tmp, dump=True)
+        return dump.dumpContent(self.tmp, {"name": name}, response, cfg)
+
+    def readOnlyFile(self):
+        files = os.listdir(self.tmp)
+        self.assertEqual(len(files), 1, files)
+        with open(os.path.join(self.tmp, files[0]), encoding="utf-8") as f:
+            return files[0], f.read()
+
+    def test_response_without_content_type(self):
+        self.assertTrue(self.dump("No CType", {}, "FOUNDMARK", None))
+        self.assertEqual(self.readOnlyFile(), ("No_CType.txt", "FOUNDMARK"))
+
+    def test_falsy_json_bodies(self):
+        for raw, parsed in [("false", False), ("null", None), ("0", 0), ("[]", []), ("{}", {})]:
+            with self.subTest(body=raw):
+                for name in os.listdir(self.tmp):
+                    os.remove(os.path.join(self.tmp, name))
+                headers = {"Content-Type": "application/json"}
+                self.assertTrue(self.dump("Strava", headers, raw, parsed))
+                self.assertEqual(self.readOnlyFile(), ("Strava.json", raw))
+
+    def test_json_and_html_bodies(self):
+        body = '{"name": "Zoë"}'
+        headers = {"Content-Type": "application/json; charset=utf-8"}
+        self.assertTrue(self.dump("J", headers, body, json.loads(body)))
+        self.assertEqual(self.readOnlyFile(), ("J.json", body))
+        os.remove(os.path.join(self.tmp, "J.json"))
+        self.assertTrue(self.dump("H", {"Content-Type": "text/html"}, "<p>hi</p>", None))
+        self.assertEqual(self.readOnlyFile(), ("H.html", "<p>hi</p>"))
 
 
 if __name__ == "__main__":
