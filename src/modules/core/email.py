@@ -110,7 +110,7 @@ async def fetchResults(email, config):
         def render():
             percent = int((completed / total_sites) * 100)
             return Text.from_markup(
-                f"🛰️  Enumerating accounts with email [cyan1]\"{originalEmail}\"[/cyan1] — [green1]{percent}%[/green1] ({completed}/{total_sites})"
+                f"🛰️  Enumerating accounts with email [cyan1]\"{escape(originalEmail)}\"[/cyan1] — [green1]{percent}%[/green1] ({completed}/{total_sites})"
             )
 
         async def wrappedCheck(site):
@@ -166,7 +166,7 @@ def verifyEmail(email, config):
 
     if config.dump:
         config.console.print(
-            f"💾  Dump content saved to '[cyan1]{config.currentEmail}_{config.dateRaw}_blackbird/dump_{config.currentEmail}[/cyan1]'"
+            f"💾  Dump content saved to '[cyan1]{escape(str(config.currentEmail))}_{config.dateRaw}_blackbird/dump_{escape(str(config.currentEmail))}[/cyan1]'"
         )
 
     # Filter results to only found accounts

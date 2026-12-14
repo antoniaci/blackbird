@@ -22,6 +22,7 @@ from modules.export.pdf import saveToPdf
 from modules.export.json import saveToJson
 from modules.utils.file_operations import isFile, getLinesFromFile
 from modules.utils.permute import Permute
+from modules.utils.arguments import non_empty_str, positive_int
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -44,7 +45,7 @@ def initiate():
         "-u",
         "--username",
         nargs="*",
-        type=str,
+        type=non_empty_str,
         help="One or more usernames to search.",
     )
     parser.add_argument(
@@ -64,7 +65,7 @@ def initiate():
         "-e",
         "--email",
         nargs="*",
-        type=str,
+        type=non_empty_str,
         help="One or more email to search.",
     )
     parser.add_argument(
@@ -115,13 +116,13 @@ def initiate():
     parser.add_argument("--proxy", help="Proxy to send HTTP requests though.")
     parser.add_argument(
         "--timeout",
-        type=int,
+        type=positive_int,
         default=30,
         help="Timeout in seconds for each HTTP request (Default is 30).",
     )
     parser.add_argument(
         "--max-concurrent-requests",
-        type=int,
+        type=positive_int,
         default=30,
         help="Specify the maximum number of concurrent requests allowed. Default is 30.",
     )
@@ -221,7 +222,12 @@ if __name__ == "__main__":
     if config.no_update:
         config.console.print(":next_track_button:  Skipping update...")
     else:
-        checkUpdates(config)
+        listReady = checkUpdates(config)
+        if not listReady and (config.username or config.username_file):
+            config.console.print(
+                ":x: No usable site list. Check your connection and try again."
+            )
+            sys.exit(1)
 
     if config.ai:
         config.console.print("[yellow1]:exclamation: By proceeding, you consent to share the found site names with Blackbird AI for analysis.[/yellow1] [Y/n]", end="")
