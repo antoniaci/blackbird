@@ -7,6 +7,7 @@ sys.path.append(
 
 from ..utils.http_client import do_sync_request
 from ..utils.log import logError
+from rich.markup import escape
 import re
 import os
 
@@ -56,6 +57,12 @@ def download_image(metadataReturn, site, config):
     return metadataReturn
 
 
+# Metadata comes from the profile pages, so it is printed as text, never parsed
+# as Rich markup. The stored value is left as it is for the exports.
+def printable(value):
+    return escape(str(value))
+
+
 def extractMetadata(metadata, response, site, config):
     extractedMetadata = []
     for params in metadata:
@@ -78,7 +85,7 @@ def extractMetadata(metadata, response, site, config):
                 else:
                     metadataReturn["value"] = returnValue
                 config.console.print(
-                    f"      :right_arrow:  {metadataReturn['name']}: {metadataReturn['value']}"
+                    f"      :right_arrow:  {metadataReturn['name']}: {printable(metadataReturn['value'])}"
                 )
             elif params["type"] == "Array" and returnValue:
                 metadataReturn["value"] = []
@@ -86,7 +93,7 @@ def extractMetadata(metadata, response, site, config):
                 for value in returnValue:
                     itemValue = access_json_property(value, metadataReturn["item-path"])
                     metadataReturn["value"].append(itemValue)
-                    config.console.print(f"         :blue_circle: {itemValue}")
+                    config.console.print(f"         :blue_circle: {printable(itemValue)}")
             elif params["type"] == "Image" and returnValue:
                 metadataReturn["downloaded"] = False
                 if prefix:
@@ -94,7 +101,7 @@ def extractMetadata(metadata, response, site, config):
                 else:
                     metadataReturn["value"] = returnValue
                 config.console.print(
-                    f"      :right_arrow:  {metadataReturn['name']}: {metadataReturn['value']}"
+                    f"      :right_arrow:  {metadataReturn['name']}: {printable(metadataReturn['value'])}"
                 )
                 if config.pdf:
                     metadataReturn = download_image(metadataReturn, site, config)

@@ -21,10 +21,13 @@ import requests
 from multidict import CIMultiDict, CIMultiDictProxy
 from rich.console import Console
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src", "modules"))
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.append(os.path.join(REPO, "src"))
+sys.path.append(os.path.join(REPO, "src", "modules"))
 
 from src.modules.ai import key_manager
+from src.modules.core import email as emailCheck
+from src.modules.core import username as usernameCheck
 from src.modules.export import dump
 from src.modules.utils import http_client, parse
 from src.modules.utils.log import logError
@@ -60,6 +63,7 @@ def makeConfig(directory, **extra):
         userAgent="blackbird-tests",
         USERNAME_LIST_URL="https://list.invalid/wmn-data.json",
         USERNAME_LIST_PATH=os.path.join(directory, "wmn-data.json"),
+        EMAIL_LIST_PATH=os.path.join(REPO, "data", "email-data.json"),
         pdf=False,
         dump=False,
         currentUser=None,
@@ -296,6 +300,64 @@ class TestDump(TempDirTestCase):
         os.remove(os.path.join(self.tmp, "J.json"))
         self.assertTrue(self.dump("H", {"Content-Type": "text/html"}, "<p>hi</p>", None))
         self.assertEqual(self.readOnlyFile(), ("H.html", "<p>hi</p>"))
+
+
+class TestMarkupInText(TempDirTestCase):
+    PARAMS = [
+        {"schema": "JSON", "type": "String", "name": "Name", "path": ["name"]},
+        {"schema": "JSON", "type": "String", "name": "Bio", "path": ["bio"]},
+        {"schema": "JSON", "type": "Array", "name": "Links", "path": ["links"],
+         "item-path": ["url"]},
+    ]
+    PROFILE = {
+        "name": "Jane Doe [she/her]",
+        "bio": "mod of [/r/python]",
+        "links": [{"url": "[link=https://evil.example]Paris[/link]"}, {"url": 12345}],
+    }
+
+    def output(self, cfg):
+        return cfg.console.file.getvalue()
+
+    def test_profile_metadata_is_printed_as_text(self):
+        cfg = makeConfig(self.tmp)
+        items = parse.extractMetadata(
+            copy.deepcopy(self.PARAMS), {"json": self.PROFILE, "content": ""}, "Site", cfg
+        )
+        byName = {item["name"]: item["value"] for item in items}
+        # Stored values stay raw for the exports
+        self.assertEqual(byName["Name"], "Jane Doe [she/her]")
+        self.assertEqual(byName["Bio"], "mod of [/r/python]")
+        self.assertEqual(byName["Links"][1], 12345)
+        out = self.output(cfg)
+        self.assertIn("Jane Doe [she/her]", out)
+        self.assertIn("mod of [/r/python]", out)
+        self.assertIn("[link=https://evil.example]Paris[/link]", out)
+
+    def test_verbose_error_with_brackets_is_printed(self):
+        cfg = makeConfig(self.tmp, verbose=True)
+        try:
+            raise ValueError("closing tag '[/b]' doesn't match any open tag")
+        except ValueError as e:
+            logError(e, "Coudn't check Site https://example.invalid/john[/]", cfg)
+        out = self.output(cfg)
+        self.assertIn("john[/]", out)
+        self.assertIn("'[/b]'", out)
+
+    def test_progress_line_shows_target_with_brackets(self):
+        for module, target, sitesAttr in [
+            (usernameCheck, "john[/]", "username_sites"),
+            (emailCheck, "john[/]@example.com", "email_sites"),
+        ]:
+            with self.subTest(target=target):
+                site = {"name": "Example", "uri_check": "https://example.invalid/{account}",
+                        "input_operation": None, "data": None, "headers": None,
+                        "method": "GET", "pre_check": None}
+                cfg = makeConfig(self.tmp, max_concurrent_requests=1, **{sitesAttr: [site]})
+                checked = mock.AsyncMock(return_value={"name": "Example", "status": "NONE"})
+                with mock.patch.object(module, "checkSite", checked):
+                    results = asyncio.run(module.fetchResults(target, cfg))
+                self.assertEqual(len(results["results"]), 1)
+                self.assertIn(f'"{target}"', self.output(cfg))
 
 
 if __name__ == "__main__":

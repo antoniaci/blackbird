@@ -6,6 +6,7 @@ import asyncio
 
 from rich.live import Live
 from rich.console import Console
+from rich.markup import escape
 from rich.text import Text
 from rich.panel import Panel
 
@@ -133,7 +134,7 @@ async def fetchResults(username, config):
         def render():
             percent = int((completed / total_sites) * 100)
             return Text.from_markup(
-                f"🛰️  Enumerating accounts with username [cyan1]\"{username}\"[/cyan1] — [green1]{percent}%[/green1] ({completed}/{total_sites})"
+                f"🛰️  Enumerating accounts with username [cyan1]\"{escape(username)}\"[/cyan1] — [green1]{percent}%[/green1] ({completed}/{total_sites})"
             )
 
         async def wrappedCheck(site):
@@ -189,7 +190,7 @@ def verifyUsername(username, config, sitesToSearch=None, metadata_params=None):
 
     if config.dump:
         config.console.print(
-            f"💾  Dump content saved to '[cyan1]{config.currentUser}_{config.dateRaw}_blackbird/dump_{config.currentUser}[/cyan1]'"
+            f"💾  Dump content saved to '[cyan1]{escape(str(config.currentUser))}_{config.dateRaw}_blackbird/dump_{escape(str(config.currentUser))}[/cyan1]'"
         )
 
     # Filter results to only found accounts
