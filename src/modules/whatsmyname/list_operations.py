@@ -36,7 +36,7 @@ def isValidList(data):
 # the request failed or the server sent something that is not a site list (an
 # error page, a rate-limit message, a captive portal).
 def fetchRemoteList(config):
-    response = do_sync_request("GET", config.USERNAME_LIST_URL, config)
+    response = do_sync_request("GET", config.USERNAME_LIST_URL, config, verify=True)
     if response is None or response.status_code != 200:
         return None
     try:

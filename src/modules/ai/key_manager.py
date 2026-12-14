@@ -19,7 +19,8 @@ def fetch_api_key_from_server(config):
             url=config.api_url + "/generate-key",
             customHeaders=headers,
             config=config,
-            data=None
+            data=None,
+            verify=True,
         )
         
         data = response.json()

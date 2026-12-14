@@ -12,8 +12,12 @@ from log import logError
 requests.packages.urllib3.disable_warnings()
 
 
-# Perform a Sync Request and return response details
-def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=None):
+# Perform a Sync Request and return response details. Pass verify=True for
+# requests whose response is trusted or that carry credentials (the site list,
+# the AI API, the Instagram session); checks against sites keep verify=False.
+def do_sync_request(
+    method, url, config, data=None, customHeaders=None, cookies=None, verify=False
+):
     headers = {"User-Agent": config.userAgent}
     if customHeaders:
         headers.update(customHeaders)
@@ -22,7 +26,7 @@ def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=
         "method": method,
         "url": url,
         "timeout": config.timeout,
-        "verify": False,
+        "verify": verify,
         "headers": headers,
         "data": data,
         "cookies": cookies,
