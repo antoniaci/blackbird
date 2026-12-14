@@ -44,7 +44,9 @@ def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=
 
 
 # Perform an Async Request and return response details
-async def do_async_request(method, url, session, config, data=None, customHeaders=None):
+async def do_async_request(
+    method, url, session, config, data=None, customHeaders=None, allowRedirects=True
+):
     headers = {"User-Agent": config.userAgent}
     if customHeaders:
         headers.update(customHeaders)
@@ -55,7 +57,7 @@ async def do_async_request(method, url, session, config, data=None, customHeader
             url,
             proxy=proxy,
             timeout=config.timeout,
-            allow_redirects=True,
+            allow_redirects=allowRedirects,
             ssl=False,
             data=data,
             headers=headers,
