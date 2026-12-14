@@ -19,6 +19,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 import requests
+from reportlab.lib.pagesizes import letter
+from reportlab.pdfgen import canvas as reportlabCanvas
 from multidict import CIMultiDict, CIMultiDictProxy
 from rich.console import Console
 
@@ -34,6 +36,8 @@ from src.modules.ai import key_manager
 from src.modules.core import email as emailCheck
 from src.modules.core import username as usernameCheck
 from src.modules.export import dump
+from src.modules.export import pdf as pdfExport
+from src.modules.export.file_operations import createSaveDirectory
 from src.modules.utils import http_client, parse
 from src.modules.utils.file_operations import getLinesFromFile
 from src.modules.utils.log import logError
@@ -417,6 +421,65 @@ class TestTargetFiles(TempDirTestCase):
         with open(path, "w", newline="") as f:
             f.write("alice\n\n  bob \r\n\t\ncarol\n\n")
         self.assertEqual(getLinesFromFile(path), ["alice", "bob", "carol"])
+
+
+class RecordingCanvas(reportlabCanvas.Canvas):
+    """The real reportlab canvas, recording where each string is drawn."""
+
+    drawn = []
+
+    def drawString(self, x, y, text, *args, **kwargs):
+        RecordingCanvas.drawn.append((self.getPageNumber(), y, str(text)))
+        return super().drawString(x, y, text, *args, **kwargs)
+
+
+class TestPdfPagination(unittest.TestCase):
+    def setUp(self):
+        saved = dict(vars(config))
+        self.addCleanup(lambda: (vars(config).clear(), vars(config).update(saved)))
+        os.chdir(REPO)
+        config.console = Console(file=io.StringIO())
+        config.verbose = False
+        config.dump = False
+        config.pdf = True
+        config.ai_analysis = None
+        config.currentEmail = None
+        config.currentUser = "pagination-test"
+        config.dateRaw = "01_01_2026"
+        config.datePretty = "January 01, 2026"
+        createSaveDirectory(config)
+        self.addCleanup(shutil.rmtree, config.saveDirectory, ignore_errors=True)
+        RecordingCanvas.drawn = []
+
+    def test_metadata_at_the_bottom_of_a_page_continues_on_the_next(self):
+        # 18 results without metadata fill page 1; the 19th has metadata
+        accounts = [
+            {"name": f"Site{i}", "url": f"https://site{i}.invalid/x", "status": "FOUND",
+             "metadata": None}
+            for i in range(18)
+        ]
+        values = [f"value-{i}" for i in range(8)]
+        metadata = [
+            {"schema": "JSON", "type": "String", "name": f"Field{i}", "path": [str(i)],
+             "value": value}
+            for i, value in enumerate(values)
+        ]
+        metadata.append({"schema": "JSON", "type": "Array", "name": "Items", "path": ["a"],
+                         "item-path": ["v"], "value": ["item-a", "item-b", "item-c"]})
+        accounts.append({"name": "WithMetadata", "url": "https://meta.invalid/x",
+                         "status": "FOUND", "metadata": metadata})
+
+        with mock.patch.object(
+            pdfExport, "canvas", SimpleNamespace(Canvas=RecordingCanvas)
+        ):
+            self.assertTrue(pdfExport.saveToPdf(accounts, "username", config))
+
+        for expected in ["WithMetadata"] + values + ["item-a", "item-b", "item-c"]:
+            hits = [(page, y) for page, y, text in RecordingCanvas.drawn if text == expected]
+            self.assertEqual(len(hits), 1, expected)
+            page, y = hits[0]
+            # Anything drawn outside the page is silently lost
+            self.assertTrue(0 <= y <= letter[1], f"{expected!r} drawn at y={y} on page {page}")
 
 
 if __name__ == "__main__":
