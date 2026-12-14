@@ -22,7 +22,7 @@ from modules.export.pdf import saveToPdf
 from modules.export.json import saveToJson
 from modules.utils.file_operations import isFile, getLinesFromFile
 from modules.utils.permute import Permute
-from modules.utils.arguments import positive_int
+from modules.utils.arguments import non_empty_str, positive_int
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -45,7 +45,7 @@ def initiate():
         "-u",
         "--username",
         nargs="*",
-        type=str,
+        type=non_empty_str,
         help="One or more usernames to search.",
     )
     parser.add_argument(
@@ -65,7 +65,7 @@ def initiate():
         "-e",
         "--email",
         nargs="*",
-        type=str,
+        type=non_empty_str,
         help="One or more email to search.",
     )
     parser.add_argument(

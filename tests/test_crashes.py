@@ -35,6 +35,7 @@ from src.modules.core import email as emailCheck
 from src.modules.core import username as usernameCheck
 from src.modules.export import dump
 from src.modules.utils import http_client, parse
+from src.modules.utils.file_operations import getLinesFromFile
 from src.modules.utils.log import logError
 from src.modules.whatsmyname import list_operations
 
@@ -399,6 +400,23 @@ class TestCommandLine(unittest.TestCase):
         self.assertEqual((cfg.timeout, cfg.max_concurrent_requests), (5, 1))
         cfg = self.parse("-u", "alice")
         self.assertEqual((cfg.timeout, cfg.max_concurrent_requests), (30, 30))
+
+    def test_empty_targets_are_rejected(self):
+        for argv in [("-u", ""), ("-u", "alice", "  "), ("-e", "")]:
+            with self.subTest(argv=argv):
+                self.assertRejected(*argv, "--csv")
+
+    def test_targets_are_trimmed(self):
+        self.assertEqual(self.parse("-u", " alice ", "bob").username, ["alice", "bob"])
+        self.assertEqual(self.parse("-e", "\tjane@example.com ").email, ["jane@example.com"])
+
+
+class TestTargetFiles(TempDirTestCase):
+    def test_blank_lines_and_whitespace_are_skipped(self):
+        path = os.path.join(self.tmp, "targets.txt")
+        with open(path, "w", newline="") as f:
+            f.write("alice\n\n  bob \r\n\t\ncarol\n\n")
+        self.assertEqual(getLinesFromFile(path), ["alice", "bob", "carol"])
 
 
 if __name__ == "__main__":

@@ -11,3 +11,12 @@ def positive_int(value):
     if number < 1:
         raise argparse.ArgumentTypeError(f"must be a positive integer, got {number}")
     return number
+
+
+# argparse type for a username or email: an empty target would be searched as
+# the site's root page, and it breaks the export file names
+def non_empty_str(value):
+    value = value.strip()
+    if not value:
+        raise argparse.ArgumentTypeError("must not be empty")
+    return value
