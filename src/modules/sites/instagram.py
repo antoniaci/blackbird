@@ -124,6 +124,7 @@ def get_user_id(username, session_id, config):
             data=None,
             customHeaders=headers,
             cookies=cookies,
+            verify=True,
         )
         user_id = response.json()["data"]["user"]["id"]
         if config.verbose:
@@ -149,6 +150,7 @@ def get_instagram_account_info(username, session_id, config):
                 data=None,
                 customHeaders={"User-Agent": "Instagram 55.0.0.00.0"},
                 cookies={"sessionid": session_id},
+                verify=True,
             )
             data = response.json()
             response = {"json": data}
@@ -176,6 +178,7 @@ def get_instagram_account_info(username, session_id, config):
                     config=config,
                     data=data,
                     customHeaders=headers,
+                    verify=True,
                 )
                 data = response.json()
                 response = {"json": data}
