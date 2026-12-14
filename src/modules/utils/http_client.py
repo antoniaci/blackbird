@@ -2,6 +2,8 @@ import requests
 import sys
 import os
 import chardet
+from urllib.parse import urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "."))
 
@@ -43,12 +45,27 @@ def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=
         return None
 
 
+# Proxy for an async request: --proxy, or else the proxy environment variables
+# (HTTP_PROXY, HTTPS_PROXY and NO_PROXY), which requests already uses for the
+# sync requests. aiohttp's trust_env would do the same but would also send
+# ~/.netrc credentials to every site that is checked.
+def getAsyncProxy(url, config):
+    if config.proxy:
+        return config.proxy
+    parts = urlsplit(url)
+    proxy = getproxies().get(parts.scheme)
+    # Only check NO_PROXY when there is a proxy: it is the slower lookup
+    if not proxy or not parts.hostname or proxy_bypass(parts.hostname):
+        return None
+    return proxy
+
+
 # Perform an Async Request and return response details
 async def do_async_request(method, url, session, config, data=None, customHeaders=None):
     headers = {"User-Agent": config.userAgent}
     if customHeaders:
         headers.update(customHeaders)
-    proxy = config.proxy if config.proxy else None
+    proxy = getAsyncProxy(url, config)
     try:
         response = await session.request(
             method,
