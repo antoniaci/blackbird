@@ -1,0 +1,39 @@
+{
+  "name": "blackbird",
+  "version": "1.0.0",
+  "description": "Search for public accounts by username or email with the Blackbird OSINT CLI, filter sites, and export results.",
+  "author": {
+    "name": "antoniaci",
+    "url": "https://github.com/antoniaci"
+  },
+  "homepage": "https://p1ngul1n0.gitbook.io/blackbird/",
+  "repository": "https://github.com/antoniaci/blackbird",
+  "keywords": [
+    "blackbird",
+    "osint",
+    "username",
+    "email",
+    "whatsmyname",
+    "account-search",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Blackbird",
+    "shortDescription": "Responsible username and email account searches with Blackbird",
+    "longDescription": "Blackbird is an open-source OSINT CLI that searches for public accounts by username or email across hundreds of platforms, using the WhatsMyName site list. This plugin gives agents accurate guidance for the commands documented in this repository: username and email searches, lists and permutations, site filters, exports to PDF, CSV, JSON and dumps, and the optional AI analysis. The skills stress responsible use: only search identifiers you own or are authorized to investigate, and verify every match by hand.",
+    "developerName": "antoniaci",
+    "category": "Productivity",
+    "capabilities": [
+      "Read"
+    ],
+    "websiteURL": "https://p1ngul1n0.gitbook.io/blackbird/",
+    "supportURL": "https://github.com/antoniaci/blackbird/issues",
+    "logo": "./.claude-plugin/icon.png",
+    "defaultPrompt": [
+      "Check which public sites use my own username with Blackbird.",
+      "Export a Blackbird search of my email to PDF and CSV.",
+      "Limit a Blackbird username search to social sites with --filter."
+    ]
+  }
+}

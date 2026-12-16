@@ -1,0 +1,20 @@
+{
+  "name": "blackbird",
+  "version": "1.0.0",
+  "description": "Search for public accounts by username or email with the Blackbird OSINT CLI, filter sites, and export results.",
+  "author": {
+    "name": "antoniaci",
+    "url": "https://github.com/antoniaci"
+  },
+  "homepage": "https://p1ngul1n0.gitbook.io/blackbird/",
+  "repository": "https://github.com/antoniaci/blackbird",
+  "keywords": [
+    "blackbird",
+    "osint",
+    "username",
+    "email",
+    "whatsmyname",
+    "account-search",
+    "agent-skills"
+  ]
+}
