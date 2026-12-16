@@ -10,6 +10,25 @@ from log import logError
 requests.packages.urllib3.disable_warnings()
 
 
+def decode_bytes(binary_content):
+    if not binary_content:
+        return ""
+
+    detected = chardet.detect(binary_content)["encoding"]
+    candidates = []
+    for encoding in (detected, "utf-8", "latin-1"):
+        if encoding and encoding.lower() not in (item.lower() for item in candidates):
+            candidates.append(encoding)
+
+    for encoding in candidates:
+        try:
+            return binary_content.decode(encoding)
+        except (LookupError, UnicodeDecodeError):
+            continue
+
+    return binary_content.decode("utf-8", errors="replace")
+
+
 # Perform a Sync Request and return response details
 def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=None):
     headers = {"User-Agent": config.userAgent}
@@ -65,10 +84,9 @@ async def do_async_request(method, url, session, config, data=None, customHeader
         json = None
         try:
             content = await response.text()
-        except:
+        except Exception:
             binaryContent = await response.read()
-            encode = chardet.detect(binaryContent)["encoding"]
-            content = binaryContent.decode(encode)
+            content = decode_bytes(binaryContent)
 
         if "Content-Type" in response.headers:
             if "application/json" in response.headers["Content-Type"]:
