@@ -10,11 +10,31 @@ from utils.hash import hashJSON
 from utils.log import logError
 
 
+OVERRIDES_PATH = os.path.join(os.getcwd(), "data", "site_overrides.json")
+
+
+def loadOverrides():
+    if os.path.isfile(OVERRIDES_PATH):
+        with open(OVERRIDES_PATH, "r", encoding="UTF-8") as f:
+            return json.load(f)
+    return {}
+
+
+def applyOverrides(sites, overrides):
+    for site in sites:
+        if site["name"] in overrides:
+            site.update(overrides[site["name"]])
+    return sites
+
+
 # Read list file and return content
 def readList(option, config):
     if option == "username":
         with open(config.USERNAME_LIST_PATH, "r", encoding="UTF-8") as f:
             data = json.load(f)
+        overrides = loadOverrides()
+        if overrides:
+            data["sites"] = applyOverrides(data["sites"], overrides)
         return data
     elif option == "email":
         with open(config.EMAIL_LIST_PATH, "r", encoding="UTF-8") as f:
