@@ -272,7 +272,7 @@
             "m_string": "true",
             "m_code": 404,
             "known": [],
-            "cat": "music",
+            "cat": "social",
             "input_operation": null,
             "metadata": null,
             "pre_check": null
@@ -288,7 +288,7 @@
             "m_string": "\"taken\":false",
             "m_code": 404,
             "known": [],
-            "cat": "music",
+            "cat": "social",
             "input_operation": null,
             "metadata": null,
             "pre_check": null
@@ -359,7 +359,7 @@
             "m_string": "\"codigo\":\"001\"",
             "m_code": 404,
             "known": [],
-            "cat": "shopping",
+            "cat": "news",
             "input_operation": null,
             "metadata": null,
             "pre_check": null

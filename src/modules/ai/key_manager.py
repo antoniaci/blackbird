@@ -2,8 +2,8 @@ import os
 import json
 import requests
 from pathlib import Path
-from utils.log import logError
-from utils.http_client import do_sync_request
+from ..utils.log import logError
+from ..utils.http_client import do_sync_request
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -19,7 +19,8 @@ def fetch_api_key_from_server(config):
             url=config.api_url + "/generate-key",
             customHeaders=headers,
             config=config,
-            data=None
+            data=None,
+            verify=True,
         )
         
         data = response.json()

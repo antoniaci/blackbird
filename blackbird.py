@@ -9,6 +9,13 @@ import time
 from rich.live import Live
 from rich.text import Text
 
+# On Windows a redirected stdout/stderr defaults to the cp1252 locale codec, which
+# cannot encode the emoji in Blackbird's output. Force UTF-8 before rich starts.
+if sys.platform == "win32":
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+
 sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
 
 import config
@@ -22,14 +29,14 @@ from modules.export.pdf import saveToPdf
 from modules.export.json import saveToJson
 from modules.utils.file_operations import isFile, getLinesFromFile
 from modules.utils.permute import Permute
+from modules.utils.arguments import non_empty_str, positive_int
 from dotenv import load_dotenv
 
 load_dotenv()
 
 
 def initiate():
-    if not os.path.exists("logs/"):
-        os.makedirs("logs/")
+    os.makedirs(os.path.dirname(config.LOG_PATH), exist_ok=True)
     logging.basicConfig(
         filename=config.LOG_PATH,
         level=logging.DEBUG,
@@ -44,7 +51,7 @@ def initiate():
         "-u",
         "--username",
         nargs="*",
-        type=str,
+        type=non_empty_str,
         help="One or more usernames to search.",
     )
     parser.add_argument(
@@ -64,7 +71,7 @@ def initiate():
         "-e",
         "--email",
         nargs="*",
-        type=str,
+        type=non_empty_str,
         help="One or more email to search.",
     )
     parser.add_argument(
@@ -115,13 +122,13 @@ def initiate():
     parser.add_argument("--proxy", help="Proxy to send HTTP requests though.")
     parser.add_argument(
         "--timeout",
-        type=int,
+        type=positive_int,
         default=30,
         help="Timeout in seconds for each HTTP request (Default is 30).",
     )
     parser.add_argument(
         "--max-concurrent-requests",
-        type=int,
+        type=positive_int,
         default=30,
         help="Specify the maximum number of concurrent requests allowed. Default is 30.",
     )
@@ -170,7 +177,9 @@ def initiate():
     config.currentUser = None
     config.currentEmail = None
 
-    lines = getLinesFromFile("assets/text/splash.txt")
+    lines = getLinesFromFile(
+        os.path.join(config.BASE_DIRECTORY, config.ASSETS_DIRECTORY, "text", "splash.txt")
+    )
     config.splash_line = random.choice(lines) if lines else ""
 
 
@@ -214,14 +223,23 @@ if __name__ == "__main__":
     ):
         config.console.print("Either --username or --email is required")
         sys.exit()
-    if not config.username and (config.permute or config.permuteall):
-        config.console.print("Permutations requires --username")
+    if (
+        not config.username
+        and not config.username_file
+        and (config.permute or config.permuteall)
+    ):
+        config.console.print("Permutations requires --username or --username-file")
         sys.exit()
 
     if config.no_update:
         config.console.print(":next_track_button:  Skipping update...")
     else:
-        checkUpdates(config)
+        listReady = checkUpdates(config)
+        if not listReady and (config.username or config.username_file):
+            config.console.print(
+                ":x: No usable site list. Check your connection and try again."
+            )
+            sys.exit(1)
 
     if config.ai:
         config.console.print("[yellow1]:exclamation: By proceeding, you consent to share the found site names with Blackbird AI for analysis.[/yellow1] [Y/n]", end="")
@@ -276,6 +294,9 @@ if __name__ == "__main__":
             )
         for user in config.username:
             config.currentUser = user
+            # Reset per-target AI analysis so a previous target's results never
+            # leak into this target's report.
+            config.ai_analysis = None
             if config.dump or config.csv or config.pdf or config.json:
                 createSaveDirectory(config)
             verifyUsername(config.currentUser, config)
@@ -318,6 +339,9 @@ if __name__ == "__main__":
     if config.email:
         for email in config.email:
             config.currentEmail = email
+            # Reset per-target AI analysis so a previous target's results never
+            # leak into this target's report.
+            config.ai_analysis = None
             if config.dump or config.csv or config.pdf or config.json:
                 createSaveDirectory(config)
             verifyEmail(email, config)

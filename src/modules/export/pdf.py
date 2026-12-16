@@ -17,18 +17,33 @@ from ..export.file_operations import generateName
 
 from ..utils.log import logError
 
+PAGE_TOP = letter[1] - 50
+PAGE_BOTTOM = 72
+
+
+# Start a new page when `needed` points below y_position would cross the bottom margin.
+# If a metadata block is open (bar_top), close its red bar on the current page first.
+def ensureSpace(canva, y_position, needed, bar_top=None):
+    if y_position - needed >= PAGE_BOTTOM:
+        return y_position, bar_top
+    if bar_top is not None:
+        canva.setStrokeColor("#CE0000")
+        canva.line(85, bar_top, 85, y_position)
+    canva.showPage()
+    return PAGE_TOP, (PAGE_TOP + 10 if bar_top is not None else None)
+
 # Save results to PDF file
 
 
 def saveToPdf(foundAccounts, resultType, config):
     regularFontFile = os.path.join(
-        os.getcwd(),
+        config.BASE_DIRECTORY,
         config.ASSETS_DIRECTORY,
         config.FONTS_DIRECTORY,
         config.FONT_REGULAR_FILE,
     )
     boldFontFile = os.path.join(
-        os.getcwd(),
+        config.BASE_DIRECTORY,
         config.ASSETS_DIRECTORY,
         config.FONTS_DIRECTORY,
         config.FONT_BOLD_FILE,
@@ -46,7 +61,7 @@ def saveToPdf(foundAccounts, resultType, config):
 
         canva.drawImage(
             os.path.join(
-                os.getcwd(),
+                config.BASE_DIRECTORY,
                 config.ASSETS_DIRECTORY,
                 config.IMAGES_DIRECTORY,
                 "blackbird-logo.png",
@@ -78,7 +93,7 @@ def saveToPdf(foundAccounts, resultType, config):
         identifierWidth = stringWidth(identifier, config.FONT_NAME_BOLD, 11)
         canva.drawImage(
             os.path.join(
-                os.getcwd(),
+                config.BASE_DIRECTORY,
                 config.ASSETS_DIRECTORY,
                 config.IMAGES_DIRECTORY,
                 "correct.png",
@@ -99,7 +114,7 @@ def saveToPdf(foundAccounts, resultType, config):
         canva.setFont(config.FONT_NAME_REGULAR, 8)
         canva.drawImage(
             os.path.join(
-                os.getcwd(),
+                config.BASE_DIRECTORY,
                 config.ASSETS_DIRECTORY,
                 config.IMAGES_DIRECTORY,
                 "warning.png",
@@ -125,7 +140,7 @@ def saveToPdf(foundAccounts, resultType, config):
             # Cabeçalho
             canva.setFillColor("#000000")
             canva.drawImage(
-                os.path.join(os.getcwd(), config.ASSETS_DIRECTORY, config.IMAGES_DIRECTORY, "ai-stars.png"),
+                os.path.join(config.BASE_DIRECTORY, config.ASSETS_DIRECTORY, config.IMAGES_DIRECTORY, "ai-stars.png"),
                 55, height - 245, width=12, height=12, mask="auto"
             )
             canva.setFont(config.FONT_NAME_BOLD, 10)
@@ -200,7 +215,7 @@ def saveToPdf(foundAccounts, resultType, config):
             canva.setFont(config.FONT_NAME_REGULAR, 15)
             canva.drawImage(
                 os.path.join(
-                    os.getcwd(),
+                    config.BASE_DIRECTORY,
                     config.ASSETS_DIRECTORY,
                     config.IMAGES_DIRECTORY,
                     "arrow.png",
@@ -215,13 +230,9 @@ def saveToPdf(foundAccounts, resultType, config):
 
             y_position = height - 270
             for result in foundAccounts:
-                if y_position < 72:
-                    canva.showPage()
-                    if (config.ai_analysis):
-                        if config.ai_analysis["summary"]:
-                            y_position = height + 250
-                    else:
-                        y_position = height - 50
+                y_position, _ = ensureSpace(
+                    canva, y_position, 50 if result["metadata"] else 0
+                )
 
                 canva.setFont(config.FONT_NAME_BOLD, 12)
                 canva.drawString(72, y_position, f"{result['name']}")
@@ -229,7 +240,7 @@ def saveToPdf(foundAccounts, resultType, config):
                 siteWidth = stringWidth(f"{result['name']}", config.FONT_NAME_BOLD, 12)
                 canva.drawImage(
                     os.path.join(
-                        os.getcwd(),
+                        config.BASE_DIRECTORY,
                         config.ASSETS_DIRECTORY,
                         config.IMAGES_DIRECTORY,
                         "link.png",
@@ -252,6 +263,9 @@ def saveToPdf(foundAccounts, resultType, config):
                         canva.setFont(config.FONT_NAME_REGULAR, 7)
                         for data in result["metadata"]:
                             if data["type"] == "String":
+                                y_position, initialWidth = ensureSpace(
+                                    canva, y_position, 0, initialWidth
+                                )
                                 metadataWidth = stringWidth(
                                     f"{data['name']}:  {data['value']}",
                                     config.FONT_NAME_REGULAR,
@@ -281,6 +295,9 @@ def saveToPdf(foundAccounts, resultType, config):
                                 )
                                 y_position -= 15
                             elif data["type"] == "Array":
+                                y_position, initialWidth = ensureSpace(
+                                    canva, y_position, 0, initialWidth
+                                )
                                 metadataWidth = stringWidth(
                                     f"{data['name']}:",
                                     config.FONT_NAME_BOLD,
@@ -301,6 +318,9 @@ def saveToPdf(foundAccounts, resultType, config):
                                 canva.drawString(93, y_position, f"{data['name']}:")
                                 y_position -= 15
                                 for value in data["value"]:
+                                    y_position, initialWidth = ensureSpace(
+                                        canva, y_position, 0, initialWidth
+                                    )
                                     metadataWidth = stringWidth(
                                         value,
                                         config.FONT_NAME_BOLD,
@@ -322,6 +342,9 @@ def saveToPdf(foundAccounts, resultType, config):
                                     y_position -= 15
                             elif data["type"] == "Image":
                                 if data["downloaded"]:
+                                    y_position, initialWidth = ensureSpace(
+                                        canva, y_position, 25, initialWidth
+                                    )
                                     try:
                                         y_position -= 25
                                         canva.drawImage(
