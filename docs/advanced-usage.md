@@ -186,6 +186,18 @@ Use the `--proxy` argument to route all HTTP requests through a proxy.
 python blackbird.py --username username1 --proxy "http://myproxy:9090"
 ```
 
+Without `--proxy`, Blackbird uses the standard `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables (or the system proxy settings on macOS and Windows). `--proxy` takes precedence over them.
+
+```bash
+HTTPS_PROXY="http://myproxy:9090" NO_PROXY="localhost" python blackbird.py --username username1
+```
+
+The site list download, the AI features and the Instagram session requests verify TLS certificates. If your proxy inspects TLS traffic with its own certificate authority, point `REQUESTS_CA_BUNDLE` at that CA's certificate file.
+
+```bash
+REQUESTS_CA_BUNDLE="/path/to/corporate-ca.pem" python blackbird.py --username username1
+```
+
 ### Timeout
 
 To modify the server response timeout, use the `--timeout` argument followed by the desired timeout duration in seconds.

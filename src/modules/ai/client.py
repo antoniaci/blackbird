@@ -30,7 +30,8 @@ def send_prompt(prompt, config):
             url=config.api_url + "/analyze",
             config=config,
             customHeaders=headers,
-            data=payload
+            data=payload,
+            verify=True,
         )
 
         if response is not None:

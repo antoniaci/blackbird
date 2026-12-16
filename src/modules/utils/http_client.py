@@ -2,6 +2,8 @@ import requests
 import sys
 import os
 import chardet
+from urllib.parse import urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "."))
 
@@ -10,8 +12,12 @@ from log import logError
 requests.packages.urllib3.disable_warnings()
 
 
-# Perform a Sync Request and return response details
-def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=None):
+# Perform a Sync Request and return response details. Pass verify=True for
+# requests whose response is trusted or that carry credentials (the site list,
+# the AI API, the Instagram session); checks against sites keep verify=False.
+def do_sync_request(
+    method, url, config, data=None, customHeaders=None, cookies=None, verify=False
+):
     headers = {"User-Agent": config.userAgent}
     if customHeaders:
         headers.update(customHeaders)
@@ -20,7 +26,7 @@ def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=
         "method": method,
         "url": url,
         "timeout": config.timeout,
-        "verify": False,
+        "verify": verify,
         "headers": headers,
         "data": data,
         "cookies": cookies,
@@ -43,6 +49,21 @@ def do_sync_request(method, url, config, data=None, customHeaders=None, cookies=
         return None
 
 
+# Proxy for an async request: --proxy, or else the proxy environment variables
+# (HTTP_PROXY, HTTPS_PROXY and NO_PROXY), which requests already uses for the
+# sync requests. aiohttp's trust_env would do the same but would also send
+# ~/.netrc credentials to every site that is checked.
+def getAsyncProxy(url, config):
+    if config.proxy:
+        return config.proxy
+    parts = urlsplit(url)
+    proxy = getproxies().get(parts.scheme)
+    # Only check NO_PROXY when there is a proxy: it is the slower lookup
+    if not proxy or not parts.hostname or proxy_bypass(parts.hostname):
+        return None
+    return proxy
+
+
 # Perform an Async Request and return response details
 async def do_async_request(
     method, url, session, config, data=None, customHeaders=None, allowRedirects=True
@@ -50,7 +71,7 @@ async def do_async_request(
     headers = {"User-Agent": config.userAgent}
     if customHeaders:
         headers.update(customHeaders)
-    proxy = config.proxy if config.proxy else None
+    proxy = getAsyncProxy(url, config)
     try:
         response = await session.request(
             method,
