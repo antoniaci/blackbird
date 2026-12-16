@@ -1,13 +1,8 @@
 import os
-import sys
 import json
-
-sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
-
-
-from utils.http_client import do_sync_request
-from utils.hash import hashJSON
-from utils.log import logError
+from ..utils.http_client import do_sync_request
+from ..utils.hash import hashJSON
+from ..utils.log import logError
 
 
 OVERRIDES_PATH = os.path.join(os.getcwd(), "data", "site_overrides.json")
