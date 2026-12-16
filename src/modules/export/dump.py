@@ -11,26 +11,22 @@ from utils.log import logError
 def dumpContent(path, site, response, config):
 
     siteName = site["name"].replace(" ", "_")
-    content = response["content"]
+    contentType = response["headers"].get("Content-Type", "")
     extension = "txt"
 
-    if response["headers"]["Content-Type"]:
-        if "application/json" in response["headers"]["Content-Type"]:
-            extension = "json"
-            content = response["json"]
-        elif "text/html" in response["headers"]["Content-Type"]:
-            extension = "html"
-            content = response["content"]
+    if "application/json" in contentType:
+        extension = "json"
+    elif "text/html" in contentType:
+        extension = "html"
 
     fileName = f"{siteName}.{extension}"
     path = os.path.join(path, fileName)
 
     try:
+        # Always write the body exactly as the server sent it: it is a str
+        # whatever the parsed JSON is (false, null, 0, [] or {}).
         with open(path, "w", encoding="utf-8") as file:
-            if response["json"]:
-                json.dump(content, file)
-            else:
-                file.write(content)
+            file.write(response["content"])
         return True
     except Exception as e:
         logError(e, f"Coudn't DUMP data to HTML file!", config)
