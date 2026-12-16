@@ -215,8 +215,12 @@ if __name__ == "__main__":
     ):
         config.console.print("Either --username or --email is required")
         sys.exit()
-    if not config.username and (config.permute or config.permuteall):
-        config.console.print("Permutations requires --username")
+    if (
+        not config.username
+        and not config.username_file
+        and (config.permute or config.permuteall)
+    ):
+        config.console.print("Permutations requires --username or --username-file")
         sys.exit()
 
     if config.no_update:
@@ -282,6 +286,9 @@ if __name__ == "__main__":
             )
         for user in config.username:
             config.currentUser = user
+            # Reset per-target AI analysis so a previous target's results never
+            # leak into this target's report.
+            config.ai_analysis = None
             if config.dump or config.csv or config.pdf or config.json:
                 createSaveDirectory(config)
             verifyUsername(config.currentUser, config)
@@ -324,6 +331,9 @@ if __name__ == "__main__":
     if config.email:
         for email in config.email:
             config.currentEmail = email
+            # Reset per-target AI analysis so a previous target's results never
+            # leak into this target's report.
+            config.ai_analysis = None
             if config.dump or config.csv or config.pdf or config.json:
                 createSaveDirectory(config)
             verifyEmail(email, config)
