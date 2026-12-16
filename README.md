@@ -98,3 +98,21 @@ of these programs or any derivatives thereof. By using these programs you accept
 that any damage (dataloss, system crash, system compromise, etc.) caused by the use of these 
 programs is not P1ngul1n0's responsibility.
 ```
+
+## 🧩 Agent Skills
+
+This repository ships an agent-agnostic skills marketplace at [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). The `blackbird` plugin lives under [`plugins/blackbird/`](plugins/blackbird/) and bundles three skills for AI agents: `blackbird-username-search`, `blackbird-email-search` and `blackbird-results`. They cover the documented commands and emphasise responsible, authorized use.
+
+```shell
+# Any agent that reads .agents marketplaces: point it at this repo and install blackbird@blackbird
+
+# Codex
+codex plugin marketplace add antoniaci/blackbird
+codex plugin add blackbird@blackbird
+
+# Claude Code
+claude plugin marketplace add antoniaci/blackbird
+claude plugin install blackbird@blackbird
+```
+
+Agents without a plugin system can read the skill files directly from [`plugins/blackbird/skills/`](plugins/blackbird/skills/).

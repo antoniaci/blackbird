@@ -1,0 +1,26 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "blackbird",
+  "description": "Agent skills marketplace for Blackbird",
+  "owner": {
+    "name": "antoniaci",
+    "url": "https://github.com/antoniaci"
+  },
+  "plugins": [
+    {
+      "name": "blackbird",
+      "source": "./plugins/blackbird",
+      "description": "Search for public accounts by username or email with the Blackbird OSINT CLI, filter sites, and export results.",
+      "category": "productivity",
+      "keywords": [
+    "blackbird",
+    "osint",
+    "username",
+    "email",
+    "whatsmyname",
+    "account-search",
+    "agent-skills"
+      ]
+    }
+  ]
+}
