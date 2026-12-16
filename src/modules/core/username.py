@@ -35,6 +35,7 @@ async def checkSite(
     config,
     data=None,
     headers=None,
+    allowRedirects=True,
 ):
     returnData = {
         "name": site["name"],
@@ -47,7 +48,13 @@ async def checkSite(
 
     async with semaphore:
         response = await do_async_request(
-            method, url, session, config, data=data, customHeaders=headers
+            method,
+            url,
+            session,
+            config,
+            data=data,
+            customHeaders=headers,
+            allowRedirects=allowRedirects,
         )
         if response == None:
             returnData["status"] = "ERROR"
@@ -57,11 +64,7 @@ async def checkSite(
                 if (site["e_string"] in response["content"]) and (
                     site["e_code"] == response["status_code"]
                 ):
-                    if (site["m_string"] not in response["content"]) and (
-                        (site["m_code"] != response["status_code"])
-                        if site["m_code"] != site["e_code"]
-                        else True
-                    ):
+                    if not mStringRulesOut(site, response["content"]):
                         returnData["status"] = "FOUND"
                         config.console.print(
                             rf"  ✔️  \[[cyan1]{site['name']}[/cyan1]] [bright_white]{response['url']}[/bright_white]"
@@ -124,6 +127,38 @@ from rich.live import Live
 from rich.console import Group
 from rich.text import Text
 
+def isRedirectCode(code):
+    return isinstance(code, int) and 300 <= code < 400
+
+
+# An m_string can only rule an account out when it tells the two pages apart.
+# An empty m_string, or one that is part of e_string, is on every page that
+# also contains e_string.
+def hasUsableMString(site):
+    m_string = site.get("m_string")
+    e_string = site.get("e_string")
+    return (
+        isinstance(m_string, str)
+        and isinstance(e_string, str)
+        and m_string != ""
+        and m_string not in e_string
+    )
+
+
+def mStringRulesOut(site, content):
+    return hasUsableMString(site) and site["m_string"] in content
+
+
+# WhatsMyName entries describe the site's first response, so some redirects
+# must not be followed: a 3xx e_code or m_code is only visible on the redirect
+# itself, and an entry without a usable m_string has only the status code and
+# e_string to go on, which must not come from the page a redirect lands on.
+def followsRedirects(site):
+    if isRedirectCode(site.get("e_code")) or isRedirectCode(site.get("m_code")):
+        return False
+    return hasUsableMString(site)
+
+
 async def fetchResults(username, config):
     async with aiohttp.ClientSession() as session:
         semaphore = asyncio.Semaphore(config.max_concurrent_requests)
@@ -152,6 +187,7 @@ async def fetchResults(username, config):
                 config=config,
                 data=postBody.replace("{account}", account) if postBody else None,
                 headers=site.get("headers"),
+                allowRedirects=followsRedirects(site),
             )
             completed += 1
             return result
@@ -177,6 +213,12 @@ def verifyUsername(username, config, sitesToSearch=None, metadata_params=None):
         config.metadata_params = readList("metadata", config)
     else:
         config.metadata_params = metadata_params
+
+    # WhatsMyName marks entries known to be broken with "valid": false and
+    # asks checkers to skip them.
+    sitesToSearch = [
+        site for site in sitesToSearch if site.get("valid", True) is not False
+    ]
 
     config.username_sites = applyFilters(sitesToSearch, config)
 
