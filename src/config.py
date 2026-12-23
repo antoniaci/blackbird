@@ -21,7 +21,9 @@ EMAIL_LIST_PATH = os.path.join(os.getcwd(), LIST_DIRECTORY, EMAIL_LIST_FILENAME)
 # Logs
 LOG_DIRECTORY = "logs"
 LOG_FILENAME = "blackbird.log"
-LOG_PATH = os.path.join(os.getcwd(), LOG_DIRECTORY, LOG_FILENAME)
+LOG_PATH = os.environ.get(
+    "BLACKBIRD_LOG_PATH", os.path.join(os.getcwd(), LOG_DIRECTORY, LOG_FILENAME)
+)
 
 # Assets
 ASSETS_DIRECTORY = "assets"
