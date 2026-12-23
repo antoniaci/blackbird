@@ -37,6 +37,21 @@ With OTinstaller, use `otinstaller run blackbird -- <options>` in place of `pyth
 
 ### Usage
 
+**Windows desktop app**
+
+After installing the requirements, open `blackbird_gui.pyw` (or its desktop
+shortcut). Enter usernames and email addresses one per line; email addresses are
+detected automatically. Confirm you own or have permission for every account, then
+select **Запустить поиск**. Search output appears in the large panel and scrolls
+as results arrive.
+
+Optional controls provide verbose output, NSFW exclusion, CSV/PDF/JSON export, HTML
+dumps, username permutations, proxy, and timeout. Exports and dumps are saved only
+when selected. AI analysis asks before sending found site names; AI key setup
+discloses that the service records your IP address. The GUI prefers the project's
+`.venv` or `venv` Python, uses UTF-8 for CLI output, and disables CLI file logging
+for GUI runs. Output is streamed unbuffered and stays in the window until cleared.
+
 **Search by username**
 
 ```bash
